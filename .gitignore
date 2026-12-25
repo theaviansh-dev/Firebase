@@ -1,1 +1,3 @@
 .DS_Store
+firestore.rules
+firestore.indexes.json
