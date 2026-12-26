@@ -63,6 +63,72 @@ body {
     background: #3f3f3f;
 }
 
+/* Reusable Black & Grey component classes */
+.card-panel {
+    background-color: #151515;
+    border: 1px solid #292929;
+    border-radius: 1rem;
+}
+
+.input-dark {
+    width: 100%;
+    background-color: #0D0D0D;
+    border: 1px solid #292929;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    color: #F5F5F5;
+    transition: border-color 150ms;
+}
+
+.input-dark::placeholder {
+    color: #737373;
+}
+
+.input-dark:focus {
+    border-color: #737373;
+    outline: none;
+}
+
+.btn-primary {
+    background-color: #F5F5F5;
+    color: #090909;
+    font-weight: 500;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: background-color 150ms;
+}
+
+.btn-primary:hover {
+    background-color: #E5E5E5;
+}
+
+.btn-secondary {
+    background-color: #1C1C1C;
+    border: 1px solid #292929;
+    color: #A3A3A3;
+    font-weight: 500;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: background-color 150ms, color 150ms;
+}
+
+.btn-secondary:hover {
+    background-color: #242424;
+    color: #F5F5F5;
+}
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background-color: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(4px);
+}
+
 select {
     -webkit-appearance: none;
     -moz-appearance: none;

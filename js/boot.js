@@ -27,6 +27,10 @@ export const boot = async () => {
             toggleTaskCompletion,
             deleteTask,
             formatDueDateInput
+        },
+        {
+            exportTasksToCSV,
+            importTasksFromCSV
         }
     ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/alpinejs@3.15.0/dist/module.esm.js"),
@@ -36,7 +40,8 @@ export const boot = async () => {
         import("https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js"),
         import("./bridge.js"),
         import("./initRecaptcha.js"),
-        import("./tasksService.js")
+        import("./tasksService.js"),
+        import("./csvService.js")
     ]);
 
     Alpine.plugin(persist);
@@ -115,6 +120,7 @@ export const boot = async () => {
 
             settingsModalOpen: false,
             reducedMotion: Alpine.$persist(false).as("reducedMotion"),
+            isDraggingCSV: false,
 
             toasts: [],
 
@@ -154,6 +160,13 @@ export const boot = async () => {
                     } else {
                         this.tasks = [];
                         this.tasksLoading = false;
+                        if (this.currentView === "dashboard") {
+                            this.taskModalOpen = false;
+                            this.deleteModalOpen = false;
+                            this.detailModalOpen = false;
+                            this.settingsModalOpen = false;
+                            this.currentView = "auth";
+                        }
                     }
                 });
 
@@ -163,7 +176,7 @@ export const boot = async () => {
                     }
                 });
 
-                setTimeout(() => console.clear(), 1000);
+                setTimeout(() => console.clear(), 2000);
             },
 
             startTasksListener(uid) {
@@ -209,7 +222,7 @@ export const boot = async () => {
 
             get greeting() {
                 const hour = new Date().getHours();
-                const name = this.user?.displayName || this.user?.email?.split("@")[0] || "there";
+                const name = this.user?.displayName || this.user?.email?.split("@")[0] || "User";
                 if (hour < 12) return `Good morning, ${name}`;
                 if (hour < 18) return `Good afternoon, ${name}`;
                 return `Good evening, ${name}`;
@@ -264,19 +277,26 @@ export const boot = async () => {
                 }
 
                 // Sort
+                const getMs = (ts) => {
+                    if (!ts) return null;
+                    if (typeof ts.toMillis === "function") return ts.toMillis();
+                    if (typeof ts.seconds === "number") return ts.seconds * 1000;
+                    return null;
+                };
+
                 list.sort((a, b) => {
                     if (this.sortBy === "oldest") {
-                        return (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0);
+                        return (getMs(a.createdAt) ?? Date.now()) - (getMs(b.createdAt) ?? Date.now());
                     }
                     if (this.sortBy === "priority") {
                         return (PRIORITY_WEIGHT[b.priority] || 0) - (PRIORITY_WEIGHT[a.priority] || 0);
                     }
                     if (this.sortBy === "dueDate") {
-                        const da = a.dueDate ? (a.dueDate.seconds || 0) : Number.MAX_SAFE_INTEGER;
-                        const dbVal = b.dueDate ? (b.dueDate.seconds || 0) : Number.MAX_SAFE_INTEGER;
+                        const da = getMs(a.dueDate) ?? Number.MAX_SAFE_INTEGER;
+                        const dbVal = getMs(b.dueDate) ?? Number.MAX_SAFE_INTEGER;
                         return da - dbVal;
                     }
-                    return (b.createdAt?.seconds || Date.now() / 1000) - (a.createdAt?.seconds || Date.now() / 1000);
+                    return (getMs(b.createdAt) ?? Date.now()) - (getMs(a.createdAt) ?? Date.now());
                 });
 
                 return list;
@@ -405,6 +425,53 @@ export const boot = async () => {
                 this.detailModalOpen = true;
             },
 
+            // CSV Export & Import (SheetJS)
+            exportCSV() {
+                try {
+                    const count = exportTasksToCSV(this.tasks);
+                    if (count === 0) {
+                        this.addToast("No tasks to export", "info");
+                    } else {
+                        this.addToast(`Exported ${count} tasks to CSV`, "success");
+                    }
+                } catch (err) {
+                    this.addToast(err.message || "Failed to export CSV", "error");
+                }
+            },
+
+            async importCSV(event) {
+                const file = event.target.files?.[0];
+                if (!file || !this.user) return;
+                try {
+                    const imported = await importTasksFromCSV(db, this.user.uid, file);
+                    this.addToast(
+                        imported > 0 ? `Imported ${imported} tasks` : "No valid tasks found in CSV",
+                        imported > 0 ? "success" : "info"
+                    );
+                } catch (err) {
+                    console.error("CSV import error:", err);
+                    this.addToast(err.message || "Failed to import CSV file", "error");
+                } finally {
+                    event.target.value = "";
+                }
+            },
+
+            async handleDropCSV(event) {
+                this.isDraggingCSV = false;
+                const file = event.dataTransfer?.files?.[0];
+                if (!file || !this.user) return;
+                try {
+                    const imported = await importTasksFromCSV(db, this.user.uid, file);
+                    this.addToast(
+                        imported > 0 ? `Imported ${imported} tasks` : "No valid tasks found in CSV",
+                        imported > 0 ? "success" : "info"
+                    );
+                } catch (err) {
+                    console.error("CSV drop import error:", err);
+                    this.addToast(err.message || "Failed to import CSV file", "error");
+                }
+            },
+
             // Toast Notifications
             addToast(message, type = "info") {
                 const id = Date.now() + Math.random();
@@ -459,6 +526,7 @@ export const boot = async () => {
                     this.errorMessage = "Error signing out.";
                 } finally {
                     this.loading = false;
+                    setTimeout(() => console.clear(), 500);
                 }
             },
 
@@ -488,7 +556,7 @@ export const boot = async () => {
                     case "auth/invalid-email":
                         return "Please enter a valid email structure.";
                     case "auth/popup-closed-by-user":
-                        return "Popup closed by user.";
+                        return;
                     default:
                         return (code || "unknown-error").replace("auth/", "").replace(/-/g, " ");
                 }

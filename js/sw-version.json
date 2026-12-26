@@ -1,1 +1,18 @@
-{"cache_name":"firebase-site-v5","static_files":["./","./index.html","./css/styles.css","./logo.png","./js/app.js","./js/boot.js","./js/bootstrap.js","./js/bridge.js","./js/initRecaptcha.js","./js/offlineCard.js","./js/pwa-worker.js","./js/tasksService.js"]}
+{
+    "cache_name": "firebase-site-v6",
+    "static_files": [
+        "./",
+        "./index.html",
+        "./css/styles.css",
+        "./logo.png",
+        "./js/app.js",
+        "./js/boot.js",
+        "./js/bootstrap.js",
+        "./js/bridge.js",
+        "./js/csvService.js",
+        "./js/initRecaptcha.js",
+        "./js/offlineCard.js",
+        "./js/pwa-worker.js",
+        "./js/tasksService.js"
+    ]
+}
